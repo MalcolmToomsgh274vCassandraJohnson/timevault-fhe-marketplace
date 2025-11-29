@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,42 +7,85 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ArrowLeft, Clock, Users, Coins, User, Calendar, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
+import { fetchOfferDetail, formatEthFromWei } from "@/lib/timevault";
 
 const OfferDetail = () => {
   const { id } = useParams();
   const { toast } = useToast();
   const [slots, setSlots] = useState(1);
+  const offerId = Number.parseInt(id || "", 10);
 
-  // Mock data - would come from contract in real implementation
-  const offer = {
-    id: parseInt(id || "1"),
-    title: "Senior Software Engineering Consultation",
-    description:
-      "Get expert advice on system architecture, code review, and best practices from a senior developer with 10+ years of experience. This consultation covers full-stack development, DevOps, cloud architecture, and scalability strategies. Perfect for teams looking to improve their codebase or individuals seeking career mentorship.",
-    publicPrice: "0.5",
-    duration: 30,
-    slots: 10,
-    availableSlots: 7,
-    expiresAt: Math.floor(Date.now() / 1000) + 86400 * 30,
-    isActive: true,
-    creator: "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb6",
-    platformFee: 250, // 2.5%
-    isFHE: false,
-  };
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["offer-detail", offerId],
+    queryFn: () => fetchOfferDetail(offerId),
+    enabled: Number.isFinite(offerId),
+  });
 
-  const totalPrice = parseFloat(offer.publicPrice) * slots;
-  const platformFeeAmount = (totalPrice * offer.platformFee) / 10000;
-  const creatorReceives = totalPrice - platformFeeAmount;
+  const offer = data?.offer;
+  const platformFeeBps = data?.platformFeeBps ?? 0;
+
+  const totals = useMemo(() => {
+    if (!offer) {
+      return {
+        totalPriceWei: 0n,
+        totalPrice: "0",
+        platformFeeWei: 0n,
+        platformFee: "0",
+        creatorReceivesWei: 0n,
+        creatorReceives: "0",
+      };
+    }
+    const totalPriceWei = offer.publicPriceWei * BigInt(slots);
+    const platformFeeWei = (totalPriceWei * BigInt(platformFeeBps)) / 10_000n;
+    const creatorReceivesWei = totalPriceWei - platformFeeWei;
+    return {
+      totalPriceWei,
+      totalPrice: formatEthFromWei(totalPriceWei),
+      platformFeeWei,
+      platformFee: formatEthFromWei(platformFeeWei),
+      creatorReceivesWei,
+      creatorReceives: formatEthFromWei(creatorReceivesWei),
+    };
+  }, [offer, slots, platformFeeBps]);
 
   const handlePurchase = () => {
-    // Would call smart contract here
     toast({
       title: "Purchase Initiated",
-      description: `Purchasing ${slots} slot(s) for ${totalPrice.toFixed(4)} ETH`,
+      description: offer
+        ? `Purchasing ${slots} slot(s) for ${totals.totalPrice} ETH`
+        : "Preparing transaction...",
     });
   };
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen pt-24 pb-12 flex items-center justify-center text-muted-foreground">
+        Loading offer details from the blockchain...
+      </div>
+    );
+  }
+
+  if (isError || !offer) {
+    return (
+      <div className="min-h-screen pt-24 pb-12 flex flex-col items-center justify-center text-center gap-4 px-4">
+        <p className="text-lg text-destructive">
+          {error instanceof Error ? error.message : "Unable to fetch this offer"}
+        </p>
+        <Link to="/">
+          <Button variant="gradient">Back to marketplace</Button>
+        </Link>
+      </div>
+    );
+  }
+
   const expiresDate = new Date(offer.expiresAt * 1000).toLocaleDateString();
+  const platformFeePercent = (platformFeeBps / 100).toFixed(2);
 
   return (
     <div className="min-h-screen pt-24 pb-12">
@@ -152,9 +195,12 @@ const OfferDetail = () => {
                 <Input
                   type="number"
                   min="1"
-                  max={offer.availableSlots}
+                  max={offer.availableSlots || 1}
                   value={slots}
-                  onChange={(e) => setSlots(Math.min(parseInt(e.target.value) || 1, offer.availableSlots))}
+                  onChange={(e) => {
+                    const next = Number.parseInt(e.target.value, 10) || 1;
+                    setSlots(Math.max(1, Math.min(next, offer.availableSlots || 1)));
+                  }}
                   className="glass"
                 />
               </div>
@@ -174,15 +220,15 @@ const OfferDetail = () => {
                 <Separator />
                 <div className="flex justify-between">
                   <span className="font-semibold">Total Price</span>
-                  <span className="font-bold text-lg text-primary">{totalPrice.toFixed(4)} ETH</span>
+                  <span className="font-bold text-lg text-primary">{totals.totalPrice} ETH</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">Platform Fee ({offer.platformFee / 100}%)</span>
-                  <span className="text-muted-foreground">{platformFeeAmount.toFixed(4)} ETH</span>
+                  <span className="text-muted-foreground">Platform Fee ({platformFeePercent}%)</span>
+                  <span className="text-muted-foreground">{totals.platformFee} ETH</span>
                 </div>
                 <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Creator Receives</span>
-                  <span className="text-accent">{creatorReceives.toFixed(4)} ETH</span>
+                  <span className="text-accent">{totals.creatorReceives} ETH</span>
                 </div>
               </div>
 
@@ -194,7 +240,7 @@ const OfferDetail = () => {
                 onClick={handlePurchase}
                 disabled={!offer.isActive || offer.availableSlots === 0}
               >
-                {offer.availableSlots === 0 ? "Sold Out" : `Purchase for ${totalPrice.toFixed(4)} ETH`}
+                {offer.availableSlots === 0 ? "Sold Out" : `Purchase for ${totals.totalPrice} ETH`}
               </Button>
 
               {/* Info Box */}

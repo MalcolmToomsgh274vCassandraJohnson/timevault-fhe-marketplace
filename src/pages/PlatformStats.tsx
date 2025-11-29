@@ -1,20 +1,42 @@
 import { Card } from "@/components/ui/card";
 import { TrendingUp, Users, DollarSign, ShoppingBag, Shield, Building2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { fetchPlatformOverview, formatEthFromWei } from "@/lib/timevault";
 
 const PlatformStats = () => {
-  // Mock data - would come from contract in real implementation
-  const stats = {
-    totalOffersCreated: 127,
-    totalPurchases: 458,
-    totalVolume: "234.8",
-    activeOffers: 89,
-    platformFee: 2.5,
-    treasury: "0x0000000000000000000000000000000000000000",
-    fheEnabled: true,
-    totalUsers: 342,
-    avgOfferPrice: "0.68",
-    totalSlotsSold: 1243,
-  };
+  const {
+    data: stats,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["platform-overview"],
+    queryFn: fetchPlatformOverview,
+    staleTime: 60_000,
+  });
+
+  const feeCollected =
+    stats && stats.totalVolumeWei
+      ? formatEthFromWei((stats.totalVolumeWei * BigInt(stats.platformFeeBps)) / 10_000n)
+      : "0";
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen pt-24 pb-12 flex items-center justify-center text-muted-foreground">
+        Loading platform statistics...
+      </div>
+    );
+  }
+
+  if (isError || !stats) {
+    return (
+      <div className="min-h-screen pt-24 pb-12 flex flex-col items-center justify-center gap-4 text-center px-4">
+        <p className="text-lg text-destructive">
+          {error instanceof Error ? error.message : "Unable to fetch platform statistics"}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen pt-24 pb-12">
@@ -47,8 +69,8 @@ const PlatformStats = () => {
               </div>
               <TrendingUp className="w-5 h-5 text-accent" />
             </div>
-            <p className="text-sm text-muted-foreground mb-1">Total Users</p>
-            <p className="text-3xl font-bold text-foreground">{stats.totalUsers}</p>
+            <p className="text-sm text-muted-foreground mb-1">Unique Creators</p>
+            <p className="text-3xl font-bold text-foreground">{stats.uniqueCreators}</p>
           </Card>
 
           <Card className="p-6 glass group hover:border-secondary/50 transition-all">
@@ -95,7 +117,7 @@ const PlatformStats = () => {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Avg Offer Price</p>
-                <p className="text-2xl font-bold text-foreground">{stats.avgOfferPrice} ETH</p>
+                <p className="text-2xl font-bold text-foreground">{stats.averageOfferPrice} ETH</p>
               </div>
             </div>
           </Card>
@@ -123,7 +145,7 @@ const PlatformStats = () => {
             <div className="space-y-3">
               <div className="flex justify-between items-center p-3 rounded-lg bg-muted/50">
                 <span className="text-muted-foreground">Platform Fee</span>
-                <span className="font-semibold text-foreground">{stats.platformFee}%</span>
+                <span className="font-semibold text-foreground">{stats.platformFeePercent}%</span>
               </div>
               <div className="flex justify-between items-center p-3 rounded-lg bg-muted/50">
                 <span className="text-muted-foreground">FHE Status</span>
@@ -147,9 +169,7 @@ const PlatformStats = () => {
               </div>
               <div className="p-3 rounded-lg bg-muted/50">
                 <p className="text-sm text-muted-foreground mb-2">Total Fees Collected</p>
-                <p className="font-semibold text-lg text-primary">
-                  {((parseFloat(stats.totalVolume) * stats.platformFee) / 100).toFixed(2)} ETH
-                </p>
+                <p className="font-semibold text-lg text-primary">{feeCollected} ETH</p>
               </div>
             </div>
           </Card>

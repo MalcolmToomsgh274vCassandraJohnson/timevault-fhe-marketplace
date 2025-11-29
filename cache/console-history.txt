@@ -1,0 +1,2 @@
+await contract.enableFHE();
+const contract = await ethers.getContractAt("TimeMarketplaceFHE", "0x4Bc5553De5A62D19a1755AdF8a4926164Af48739");

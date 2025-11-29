@@ -3,19 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Clock, Users, Coins } from "lucide-react";
 import { Link } from "react-router-dom";
+import type { OfferViewModel } from "@/lib/timevault";
 
-interface OfferCardProps {
-  id: number;
-  title: string;
-  description: string;
-  publicPrice: string;
-  duration: number;
-  slots: number;
-  availableSlots: number;
-  expiresAt: number;
-  isActive: boolean;
-  isFHE?: boolean;
-}
+type OfferCardProps = OfferViewModel;
 
 const OfferCard = ({
   id,
@@ -27,7 +17,7 @@ const OfferCard = ({
   availableSlots,
   expiresAt,
   isActive,
-  isFHE = false,
+  isFHE,
 }: OfferCardProps) => {
   const isExpired = Date.now() / 1000 > expiresAt;
   const isSoldOut = availableSlots === 0;

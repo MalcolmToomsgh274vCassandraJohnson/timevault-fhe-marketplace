@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "hardhat"],
+    "noEmit": false,
+    "resolveJsonModule": true,
+    "module": "CommonJS"
+  },
+  "include": ["hardhat.config.cts", "scripts", "contracts"]
+}

@@ -1,10 +1,53 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Wallet, Menu } from "lucide-react";
-import { useState } from "react";
+import { Wallet, Menu, Loader2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useWallet } from "@/hooks/use-wallet";
+import { useToast } from "@/hooks/use-toast";
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { toast } = useToast();
+  const { address, isConnecting, isConnected, connect, disconnect, isMetaMaskAvailable, error } = useWallet();
+
+  const handleWalletClick = async () => {
+    if (isConnected) {
+      disconnect();
+      return;
+    }
+
+    if (!isMetaMaskAvailable) {
+      toast({
+        variant: "destructive",
+        title: "MetaMask not detected",
+        description: "Please install MetaMask or enable a compatible wallet extension.",
+      });
+      return;
+    }
+
+    try {
+      await connect();
+    } catch {
+      // Errors are surfaced through the error state
+    }
+  };
+
+  useEffect(() => {
+    if (error) {
+      toast({
+        variant: "destructive",
+        title: "Wallet connection failed",
+        description: error,
+      });
+    }
+  }, [error, toast]);
+
+  const displayAddress = useMemo(() => {
+    if (!address) {
+      return "Connect Wallet";
+    }
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+  }, [address]);
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass border-b border-border/50">
@@ -41,11 +84,17 @@ const Navbar = () => {
 
           {/* Connect Wallet Button */}
           <div className="flex items-center gap-3">
-            <Button variant="gradient" size="default" className="hidden md:flex">
-              <Wallet className="w-4 h-4" />
-              Connect Wallet
+            <Button
+              variant={isConnected ? "outline" : "gradient"}
+              size="default"
+              className="hidden md:flex items-center gap-2"
+              onClick={handleWalletClick}
+              disabled={isConnecting}
+            >
+              {isConnecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wallet className="w-4 h-4" />}
+              {displayAddress}
             </Button>
-            
+
             {/* Mobile Menu Button */}
             <Button
               variant="ghost"
@@ -96,9 +145,15 @@ const Navbar = () => {
             >
               Stats
             </Link>
-            <Button variant="gradient" size="default" className="w-full mt-2">
-              <Wallet className="w-4 h-4" />
-              Connect Wallet
+            <Button
+              variant={isConnected ? "outline" : "gradient"}
+              size="default"
+              className="w-full mt-2 flex items-center gap-2"
+              onClick={handleWalletClick}
+              disabled={isConnecting}
+            >
+              {isConnecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wallet className="w-4 h-4" />}
+              {displayAddress}
             </Button>
           </div>
         )}

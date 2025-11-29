@@ -71,3 +71,18 @@ Yes, you can!
 To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
 
 Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+
+## Smart contract deployment
+
+The repo now ships with a Hardhat toolchain that aligns with the `FHE_COMPLETE_GUIDE_FULL_CN` contract requirements.
+
+1. Copy `.env.example` to `.env` and fill in:
+   - `SEPOLIA_RPC_URL` – RPC endpoint with FHE-enabled Sepolia access.
+   - `DEPLOYER_PRIVATE_KEY` – wallet that will broadcast transactions.
+   - `TIMEVAULT_TREASURY` – address receiving the marketplace fees.
+   - `ETHERSCAN_API_KEY` – optional, for automatic verification.
+2. Install dependencies (front-end + Hardhat): `npm install`.
+3. Compile contracts: `npm run hardhat -- compile`.
+4. Deploy to Sepolia per the guide defaults: `npm run deploy:sepolia`.
+
+After deployment, call `enableFHE()` on the new contract before interacting with the encrypted flows, and update `VITE_TIMEVAULT_CONTRACT` so the front end points at the live address.
